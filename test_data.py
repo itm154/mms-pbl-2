@@ -7,7 +7,7 @@ from scipy.integrate import solve_ivp
 from scipy.optimize import least_squares
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 
-from model import seirp_ode
+from model import seirp_ode, simulate_i
 
 
 def load_dataset(dir):
@@ -18,38 +18,22 @@ def load_dataset(dir):
     return t, i_obs
 
 
-def simulate_i(t_eval, params, y0):
-    beta, kappa, xi, omega, rho, u, epsilon, gamma = params
-    sol = solve_ivp(
-        fun=lambda t, y: seirp_ode(
-            t, y, beta, kappa, xi, omega, rho, u, epsilon, gamma
-        ),
-        t_span=(float(t_eval[0]), float(t_eval[-1])),
-        y0=y0,
-        t_eval=t_eval,
-        method="RK45",
-        rtol=1e-6,
-        atol=1e-9,
-    )
-    if not sol.success:
-        return np.full_like(t_eval, np.nan, dtype=float)
-    return sol.y[2]  # I only
-
-
 def main():
+    # csv_dir = Path("data/twitter.csv")
     csv_dir = Path("data/sydneysiege.csv")
     t_hours, i_true = load_dataset(csv_dir)
 
+    # t_days = t_hours / 1440.0
     t_days = t_hours / 24.0
-    split_idx = int(0.25 * len(t_days))
+    split_idx = int(0.3 * len(t_days))
     t_train, y_train = t_days[:split_idx], i_true[:split_idx]
     t_test, y_test = t_days[split_idx:], i_true[split_idx:]
 
-    N = np.max(i_true)
+    N = 10 * np.sum(i_true)
     i0 = float(y_train[0])
     y0_train = [N - i0, 0.0, i0, 0.0, 0.0]  # [S, E, I, R, P]
     # Parameter: [beta, kappa, xi, omega, rho, u, epsilon, gamma]
-    p0 = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    p0 = [1.2, 2.0, 0.4, 0.05, 0.2, 0.05, 0.65, 0.3]
     lower_bounds = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     upper_bounds = [100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 1.0, 100.0]
 

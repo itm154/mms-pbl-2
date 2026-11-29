@@ -1,3 +1,7 @@
+import numpy as np
+from scipy.integrate import solve_ivp
+
+
 def seirp_ode(t, y, beta, kappa, xi, omega, rho, u, epsilon, gamma):
     """
     SEIRP misinformation model.
@@ -58,3 +62,21 @@ def calculate_r0(beta, kappa, xi, omega, u, epsilon, gamma):
         / (gamma * (kappa + xi))
         * (susceptible_fraction + (1.0 - epsilon) * prebunked_fraction)
     )
+
+
+def simulate_i(t_eval, params, y0):
+    beta, kappa, xi, omega, rho, u, epsilon, gamma = params
+    sol = solve_ivp(
+        fun=lambda t, y: seirp_ode(
+            t, y, beta, kappa, xi, omega, rho, u, epsilon, gamma
+        ),
+        t_span=(float(t_eval[0]), float(t_eval[-1])),
+        y0=y0,
+        t_eval=t_eval,
+        method="RK45",
+        rtol=1e-6,
+        atol=1e-9,
+    )
+    if not sol.success:
+        return np.full_like(t_eval, np.nan, dtype=float)
+    return sol.y[2]  # I only
