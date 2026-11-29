@@ -1,10 +1,9 @@
 import matplotlib.pyplot as plt
 import numpy as np
-from scipy.integrate import solve_ivp
 from scipy.optimize import least_squares
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 
-from model import calculate_r0, seirp_ode, simulate_i
+from model import calculate_r0, simulate_i
 
 
 def main():
@@ -65,25 +64,18 @@ def main():
 
     popt = unpack(res.x)
     beta, kappa, xi, omega, rho, u, epsilon, gamma = popt
-    sol_train_full = solve_ivp(
-        fun=lambda t, y: seirp_ode(
-            t, y, beta, kappa, xi, omega, rho, u, epsilon, gamma
-        ),
-        t_span=(float(t_train[0]), float(t_train[-1])),
-        y0=y0_train,
-        t_eval=t_train,
-    )
-    y0_test = sol_train_full.y[:, -1]
-    i_test_pred = simulate_i(t_test, popt, y0_test)
+    i_pred_full = simulate_i(t_days, popt, y0_train)
+    i_train_pred = i_pred_full[:split_idx]
+    i_test_pred = i_pred_full[split_idx:]
 
     # Plot
     plt.figure(figsize=(9, 4))
     plt.scatter(t_days[:split_idx], y_train, s=14, label="Train")
     plt.scatter(t_days[split_idx:], y_test, s=14, color="red", label="Test")
-    plt.plot(t_days[:split_idx], sol_train_full.y[2], color="blue", label="Train fit")
+    plt.plot(t_days[:split_idx], i_train_pred, color="blue", label="Train fit")
     plt.plot(
-        t_days[split_idx:],
-        i_test_pred,
+        t_days[split_idx - 1 :],
+        i_pred_full[split_idx - 1 :],
         color="darkorange",
         linestyle="--",
         label="Test forecast",
