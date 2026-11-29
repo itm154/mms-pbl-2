@@ -23,16 +23,16 @@ def main():
 
     # Add observation noise
     rng = np.random.default_rng(42)
-    i_true = rng.poisson(np.maximum(i_clean * 0.5, 0)).astype(float)
+    i_true = rng.poisson(np.maximum(i_clean, 0)).astype(float)
 
-    split_idx = int(0.5 * len(t_days))
+    split_idx = int(0.2 * len(t_days))
     t_train, y_train = t_days[:split_idx], i_true[:split_idx]
     t_test, y_test = t_days[split_idx:], i_true[split_idx:]
 
     i0_train = float(y_train[0])
     y0_train = [N - i0_train, 0.0, i0_train, 0.0, 0.0]  # [S, E, I, R, P]
 
-    # Fit core identifiable rates [beta, kappa, gamma] with known priors fixed
+    # Fit core identifiable rates [beta, kappa, gamma]
     p0 = [0.5, 1.0, 0.2]
     lower_bounds = [0.0, 0.0, 0.01]
     upper_bounds = [2.0, 3.0, 1.0]

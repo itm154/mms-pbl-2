@@ -32,13 +32,29 @@ def main():
     N = 10 * np.sum(i_true)
     i0 = float(y_train[0])
     y0_train = [N - i0, 0.0, i0, 0.0, 0.0]  # [S, E, I, R, P]
-    # Parameter: [beta, kappa, xi, omega, rho, u, epsilon, gamma]
-    p0 = [1.2, 2.0, 0.4, 0.05, 0.2, 0.05, 0.65, 0.3]
-    lower_bounds = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-    upper_bounds = [100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 1.0, 100.0]
+    # Fixed priors from scenarios.toml: [xi, omega, rho, u, epsilon]
+    xi_fixed, omega_fixed, rho_fixed, u_fixed, eps_fixed = 0.40, 0.05, 0.20, 0.05, 0.65
 
-    def residuals_fn(params):
-        i_pred = simulate_i(t_train, params, y0_train)
+    # Fit only [beta, kappa, gamma]
+    p0 = [1.2, 2.0, 0.3]
+    lower_bounds = [0.0, 0.0, 0.01]
+    upper_bounds = [100.0, 100.0, 100.0]
+
+    def unpack(theta):
+        beta, kappa, gamma = theta
+        return [
+            beta,
+            kappa,
+            xi_fixed,
+            omega_fixed,
+            rho_fixed,
+            u_fixed,
+            eps_fixed,
+            gamma,
+        ]
+
+    def residuals_fn(theta):
+        i_pred = simulate_i(t_train, unpack(theta), y0_train)
         if np.any(~np.isfinite(i_pred)):
             return np.full_like(y_train, 1e6)
         return i_pred - y_train
@@ -50,7 +66,7 @@ def main():
         loss="soft_l1",
     )
 
-    popt = res.x
+    popt = unpack(res.x)
     beta, kappa, xi, omega, rho, u, epsilon, gamma = popt
     sol_train_full = solve_ivp(
         fun=lambda t, y: seirp_ode(
@@ -106,7 +122,7 @@ def main():
     print(
         f"Without outlier RMSE: {rmse_clean:.2f}, MAE: {mae_clean:.2f}, R2: {r2_clean:.2f}"
     )
-    print(f"Predicted parameters: {popt}")
+    print(f"Predicted [beta, kappa, gamma]: {[round(float(x), 4) for x in res.x]}")
 
 
 if __name__ == "__main__":
